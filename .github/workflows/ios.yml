@@ -1,0 +1,81 @@
+# Agenda para iPhone e iPad — monta o app (.ipa) para instalar pelo SideStore ou AltStore,
+# que assinam com o seu Apple ID. Roda sozinho quando algo em ios/ muda, ou à mão.
+name: iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    name: App para iPhone e iPad (.ipa)
+    runs-on: macos-26-intel  # os Macs ARM do GitHub costumam estar sem vaga; Intel monta igual
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_UPGRADE: "1"
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Ícone
+        working-directory: ios
+        run: |
+          set -e
+          D=Resources/Assets.xcassets/AppIcon.appiconset
+          mkdir -p "$D"
+          printf '{"info":{"version":1,"author":"xcode"}}' > Resources/Assets.xcassets/Contents.json
+          sips -z 1024 1024 ../icon-512.png --out "$D/icon.png" >/dev/null
+          printf '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"version":1,"author":"xcode"}}' > "$D/Contents.json"
+      - name: Projeto do Xcode
+        working-directory: ios
+        run: |
+          N=$(( ${{ github.run_number }} ))
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$N\"/; s/MARKETING_VERSION: \"1.0\"/MARKETING_VERSION: \"1.$N\"/" project.yml
+          xcodegen generate
+      - name: Compilar (sem assinatura)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Agenda.xcodeproj -scheme Agenda -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -80
+      - name: Montar o .ipa
+        id: ipa
+        run: |
+          set -e
+          VER="1.${{ github.run_number }}"
+          APP=ios/build/Build/Products/Release-iphoneos/Agenda.app
+          test -d "$APP"
+          ls -la "$APP/PlugIns" || echo "sem widget!"
+          # Assinatura provisória com os direitos (grupo do app), que o SideStore/AltStore
+          # leem para registrar o grupo antes de assinar com o seu Apple ID.
+          codesign -f -s - --entitlements ios/Widget/AgendaWidget.entitlements "$APP/PlugIns/AgendaWidget.appex"
+          codesign -f -s - --entitlements ios/App/Agenda.entitlements "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          (cd out && zip -qry "Agenda-iPhone-$VER.ipa" Payload)
+          ls -la out
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+      - name: Guardar o .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Agenda-iPhone
+          path: out/*.ipa
+          if-no-files-found: error
+      - name: Publicar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: iphone-v${{ steps.ipa.outputs.ver }}
+          name: Agenda para iPhone e iPad ${{ steps.ipa.outputs.ver }}
+          body: |
+            App da Agenda para iPhone e iPad. Instale pelo SideStore ou AltStore (eles assinam com o seu Apple ID; com conta gratuita, renove a cada 7 dias).
+          make_latest: true
+          files: out/*.ipa
