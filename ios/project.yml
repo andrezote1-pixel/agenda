@@ -1,0 +1,75 @@
+name: Agenda
+options:
+  bundleIdPrefix: com.andre
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+targets:
+  Agenda:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - Resources
+    dependencies:
+      - target: AgendaWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.andre.agenda
+        PRODUCT_NAME: Agenda
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Agenda
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
+           UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIStatusBarStyle: UIStatusBarStyleDarkContent
+        UIUserInterfaceStyle: Light
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.andre.agenda.atualizar]
+        WKAppBoundDomains: [andrezote1-pixel.github.io]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.andre.agenda
+            CFBundleURLSchemes: [agendaandre]
+    entitlements:
+      path: App/Agenda.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.andre.agenda]
+  AgendaWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.andre.agenda.widget
+        PRODUCT_NAME: AgendaWidget
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Agenda
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/AgendaWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.andre.agenda]
