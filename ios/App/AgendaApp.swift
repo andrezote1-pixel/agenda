@@ -268,7 +268,7 @@ enum Avisos {
     for n in 0..<21 {
       guard let d = cal.date(byAdding: .day, value: n, to: cal.startOfDay(for: agora)) else { continue }
       let dia = Agenda.dia(d)
-      let doDia = Agenda.doDia(dia, itens).filter { !$0.aula && !$0.feito }
+      let doDia = Agenda.doDia(dia, itens).filter { !$0.aula && !$0.feito && !($0.inicio != nil && !$0.aviso.isEmpty && Item.hm($0.aviso) == $0.aviso) }
       if d > agora, !doDia.isEmpty {
         let wd = semana[cal.component(.weekday, from: d) - 1]
         let c = cal.dateComponents([.day, .month], from: d)
@@ -297,11 +297,14 @@ enum Avisos {
         }
         continue
       }
-      if let ini = i.inicio {
+      let avisoHora = !i.aviso.isEmpty && Item.hm(i.aviso) == i.aviso
+      if i.inicio != nil, avisoHora, let q = Agenda.date(i.data, i.aviso) {   // aviso único na hora escolhida
+        lista.append(Aviso(id: "av-\(i.id)", quando: q, titulo: i.titulo, corpo: "Às \(Agenda.hh(i.hora))", cat: "ITEM", item: i, dia: i.data))
+      } else if let ini = i.inicio {
         let hr = Agenda.hh(i.hora)
         lista.append(Aviso(id: "h1-\(i.id)", quando: ini.addingTimeInterval(-3600), titulo: i.titulo, corpo: "Daqui a 1 hora · \(hr)", cat: "ITEM", item: i, dia: i.data))
         lista.append(Aviso(id: "h30-\(i.id)", quando: ini.addingTimeInterval(-1800), titulo: i.titulo, corpo: "Daqui a 30 min · \(hr)", cat: "ITEM", item: i, dia: i.data))
-      } else if Item.hm(i.aviso) == i.aviso, !i.aviso.isEmpty, let q = Agenda.date(i.data, i.aviso) {
+      } else if avisoHora, let q = Agenda.date(i.data, i.aviso) {
         lista.append(Aviso(id: "av-\(i.id)", quando: q, titulo: i.titulo, corpo: i.nota.isEmpty ? "Hoje" : i.nota, cat: "ITEM", item: i, dia: i.data))
       }
     }
